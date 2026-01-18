@@ -1,29 +1,42 @@
 import React, { useMemo } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DaySquare } from './DaySquare';
 import { getDayOfYear, getDaysInYear } from '../utils/dateUtils';
 
-const COLUMNS = 19;
-const PADDING = 20;
+const PADDING = 16;
+const HEADER_HEIGHT = 70;
+const GAP_RATIO = 0.12;
 
 export function YearGrid() {
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const dayOfYear = getDayOfYear();
   const totalDays = getDaysInYear();
 
-  const { squareSize, gap } = useMemo(() => {
+  const { squareSize, gap, columns } = useMemo(() => {
     const availableWidth = width - PADDING * 2;
-    const rows = Math.ceil(totalDays / COLUMNS);
-    const availableHeight = height * 0.7;
+    const availableHeight = height - insets.top - insets.bottom - HEADER_HEIGHT - PADDING;
 
-    const sizeByWidth = availableWidth / COLUMNS;
-    const sizeByHeight = availableHeight / rows;
+    let bestSize = 0;
+    let bestColumns = 15;
 
-    const size = Math.min(sizeByWidth, sizeByHeight) * 0.85;
-    const gapSize = size * 0.15;
+    for (let cols = 12; cols <= 25; cols++) {
+      const rows = Math.ceil(totalDays / cols);
+      const cellWidth = availableWidth / cols;
+      const cellHeight = availableHeight / rows;
+      const maxSize = Math.min(cellWidth, cellHeight) / (1 + GAP_RATIO);
 
-    return { squareSize: size, gap: gapSize };
-  }, [width, height, totalDays]);
+      if (maxSize > bestSize) {
+        bestSize = maxSize;
+        bestColumns = cols;
+      }
+    }
+
+    const gapSize = bestSize * GAP_RATIO;
+
+    return { squareSize: bestSize, gap: gapSize, columns: bestColumns };
+  }, [width, height, totalDays, insets]);
 
   const squares = useMemo(() => {
     const items = [];
@@ -43,9 +56,11 @@ export function YearGrid() {
     return items;
   }, [totalDays, dayOfYear, squareSize, gap]);
 
+  const gridWidth = columns * (squareSize + gap);
+
   return (
     <View style={styles.container}>
-      <View style={[styles.grid, { width: width - PADDING * 2 }]}>{squares}</View>
+      <View style={[styles.grid, { width: gridWidth }]}>{squares}</View>
     </View>
   );
 }

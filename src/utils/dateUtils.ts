@@ -16,3 +16,10 @@ export function isLeapYear(year: number): boolean {
 export function getYearsLived(birthYear: number): number {
   return new Date().getFullYear() - birthYear;
 }
+
+export function getWeekOfYear(date: Date = new Date()): number {
+  const start = new Date(date.getFullYear(), 0, 1);
+  const diff = date.getTime() - start.getTime();
+  const oneWeek = 1000 * 60 * 60 * 24 * 7;
+  return Math.ceil(diff / oneWeek);
+}
