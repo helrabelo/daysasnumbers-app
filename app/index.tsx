@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../src/contexts/ThemeContext';
@@ -8,6 +8,8 @@ import { useAuth } from '../src/contexts/AuthContext';
 import { PerspectiveCard } from '../src/components/PerspectiveCard';
 import { AddCard } from '../src/components/AddCard';
 import { getBuiltinPerspectives } from '../src/data/builtinPerspectives';
+import { supabase } from '../src/lib/supabase';
+import { Perspective } from '../src/types/perspective';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -15,7 +17,50 @@ export default function HomeScreen() {
   const { colors } = useTheme();
   const { user } = useAuth();
 
-  const perspectives = getBuiltinPerspectives();
+  const [customPerspectives, setCustomPerspectives] = useState<Perspective[]>([]);
+
+  const fetchCustomPerspectives = useCallback(async () => {
+    if (!user) {
+      setCustomPerspectives([]);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('perspectives')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
+
+    if (!error && data) {
+      const mapped: Perspective[] = data.map((row) => ({
+        id: row.id,
+        user_id: row.user_id,
+        type: row.type,
+        title: row.title,
+        subtitle: row.subtitle,
+        description: row.description,
+        total: row.total,
+        filled: row.filled,
+        computation: row.computation,
+        color_filled: row.color_filled,
+        color_empty: row.color_empty,
+        is_builtin: false,
+        order: row.sort_order || 0,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+      }));
+      setCustomPerspectives(mapped);
+    }
+  }, [user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchCustomPerspectives();
+    }, [fetchCustomPerspectives])
+  );
+
+  const builtinPerspectives = getBuiltinPerspectives();
+  const perspectives = [...builtinPerspectives, ...customPerspectives];
 
   const getAvatarText = () => {
     if (!user?.email) return '?';
@@ -27,7 +72,7 @@ export default function HomeScreen() {
   };
 
   const handleAddPress = () => {
-    // TODO: Open add perspective modal
+    router.push('/new-perspective');
   };
 
   const handleAvatarPress = () => {

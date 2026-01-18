@@ -1,0 +1,346 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  Pressable,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { useTheme } from '../src/contexts/ThemeContext';
+import { useAuth } from '../src/contexts/AuthContext';
+import { supabase } from '../src/lib/supabase';
+import { PerspectiveType } from '../src/types/perspective';
+
+const PERSPECTIVE_TYPES: { value: PerspectiveType; label: string; description: string }[] = [
+  { value: 'goal', label: 'Goal', description: 'Track progress toward a target' },
+  { value: 'time', label: 'Time', description: 'Visualize time passing' },
+  { value: 'scale', label: 'Scale', description: 'Put things in perspective' },
+];
+
+const DEFAULT_COLORS = {
+  filled: '#3B82F6',
+  empty: '#1E3A5F',
+};
+
+export default function NewPerspectiveScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const { user } = useAuth();
+
+  const [title, setTitle] = useState('');
+  const [total, setTotal] = useState('');
+  const [filled, setFilled] = useState('0');
+  const [type, setType] = useState<PerspectiveType>('goal');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!title.trim()) {
+      Alert.alert('Error', 'Please enter a title');
+      return;
+    }
+
+    const totalNum = parseInt(total, 10);
+    if (isNaN(totalNum) || totalNum < 1) {
+      Alert.alert('Error', 'Please enter a valid number of squares (at least 1)');
+      return;
+    }
+
+    const filledNum = parseInt(filled, 10) || 0;
+    if (filledNum < 0 || filledNum > totalNum) {
+      Alert.alert('Error', 'Filled squares must be between 0 and total');
+      return;
+    }
+
+    if (!user) {
+      Alert.alert('Error', 'Please sign in to create perspectives');
+      router.push('/auth');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error } = await supabase.from('perspectives').insert({
+        user_id: user.id,
+        type,
+        title: title.trim(),
+        subtitle: `${filledNum} of ${totalNum}`,
+        total: totalNum,
+        filled: filledNum,
+        computation: { type: 'manual', target_value: totalNum, current_value: filledNum },
+        color_filled: DEFAULT_COLORS.filled,
+        color_empty: DEFAULT_COLORS.empty,
+        sort_order: 0,
+      });
+
+      if (error) throw error;
+
+      router.back();
+    } catch (error: any) {
+      Alert.alert('Error', error.message || 'Failed to create perspective');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <Animated.View
+        entering={FadeIn.duration(400)}
+        style={[styles.header, { paddingTop: insets.top + 10 }]}
+      >
+        <Text style={[styles.title, { color: colors.text }]}>
+          New Perspective
+        </Text>
+        <Pressable onPress={() => router.back()} style={styles.closeButton}>
+          <Text style={[styles.closeText, { color: colors.text }]}>×</Text>
+        </Pressable>
+      </Animated.View>
+
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 20 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Animated.View
+          entering={FadeIn.delay(100).duration(400)}
+          style={styles.form}
+        >
+          <View style={styles.field}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              Title
+            </Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: colors.emptySquare,
+                  color: colors.text,
+                },
+              ]}
+              placeholder="My new perspective"
+              placeholderTextColor={colors.textSecondary}
+              value={title}
+              onChangeText={setTitle}
+              autoFocus
+            />
+          </View>
+
+          <View style={styles.field}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              Type
+            </Text>
+            <View style={styles.typeSelector}>
+              {PERSPECTIVE_TYPES.map((option) => (
+                <Pressable
+                  key={option.value}
+                  style={[
+                    styles.typeOption,
+                    {
+                      backgroundColor:
+                        type === option.value
+                          ? colors.filledSquare
+                          : colors.emptySquare,
+                      borderColor:
+                        type === option.value
+                          ? colors.filledSquare
+                          : colors.emptySquare,
+                    },
+                  ]}
+                  onPress={() => setType(option.value)}
+                >
+                  <Text
+                    style={[
+                      styles.typeLabel,
+                      {
+                        color:
+                          type === option.value
+                            ? colors.background
+                            : colors.text,
+                      },
+                    ]}
+                  >
+                    {option.label}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.typeDescription,
+                      {
+                        color:
+                          type === option.value
+                            ? colors.background
+                            : colors.textSecondary,
+                        opacity: type === option.value ? 0.8 : 1,
+                      },
+                    ]}
+                  >
+                    {option.description}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.row}>
+            <View style={[styles.field, styles.halfField]}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                Total Squares
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.emptySquare,
+                    color: colors.text,
+                  },
+                ]}
+                placeholder="100"
+                placeholderTextColor={colors.textSecondary}
+                value={total}
+                onChangeText={setTotal}
+                keyboardType="number-pad"
+              />
+            </View>
+
+            <View style={[styles.field, styles.halfField]}>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                Filled Squares
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.emptySquare,
+                    color: colors.text,
+                  },
+                ]}
+                placeholder="0"
+                placeholderTextColor={colors.textSecondary}
+                value={filled}
+                onChangeText={setFilled}
+                keyboardType="number-pad"
+              />
+            </View>
+          </View>
+
+          <Pressable
+            style={[
+              styles.button,
+              { backgroundColor: colors.filledSquare },
+              loading && styles.buttonDisabled,
+            ]}
+            onPress={handleSubmit}
+            disabled={loading}
+          >
+            <Text
+              style={[
+                styles.buttonText,
+                { color: colors.background },
+              ]}
+            >
+              {loading ? 'Creating...' : 'Create Perspective'}
+            </Text>
+          </Pressable>
+        </Animated.View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: '700',
+  },
+  closeButton: {
+    padding: 8,
+    marginRight: -8,
+  },
+  closeText: {
+    fontSize: 32,
+    fontWeight: '300',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+  },
+  form: {
+    gap: 24,
+  },
+  field: {
+    gap: 8,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  input: {
+    height: 52,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    fontSize: 16,
+  },
+  typeSelector: {
+    gap: 10,
+  },
+  typeOption: {
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+  },
+  typeLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  typeDescription: {
+    fontSize: 13,
+    marginTop: 2,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  halfField: {
+    flex: 1,
+  },
+  button: {
+    height: 52,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  buttonText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+});
