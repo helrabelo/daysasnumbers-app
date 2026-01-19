@@ -151,8 +151,10 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   title: {
-    fontSize: 28,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
   },
   closeButton: {
     padding: 8,
@@ -172,13 +174,14 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 52,
-    borderRadius: 12,
+    borderRadius: 4, // Sharp corners for VV aesthetic
     paddingHorizontal: 16,
-    fontSize: 16,
+    fontSize: 14,
+    letterSpacing: 0.5,
   },
   button: {
     height: 52,
-    borderRadius: 12,
+    borderRadius: 4, // Sharp corners for VV aesthetic
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 8,
@@ -187,14 +190,17 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   buttonText: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
   },
   switchMode: {
     alignItems: 'center',
     paddingVertical: 16,
   },
   switchText: {
-    fontSize: 14,
+    fontSize: 12,
+    letterSpacing: 0.5,
   },
 });

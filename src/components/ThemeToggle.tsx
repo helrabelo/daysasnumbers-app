@@ -7,8 +7,20 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useTheme } from '../contexts/ThemeContext';
 
-export function ThemeToggle() {
+interface ThemeToggleProps {
+  onToggle?: () => void;
+}
+
+export function ThemeToggle({ onToggle }: ThemeToggleProps) {
   const { theme, colors, toggleTheme } = useTheme();
+
+  const handlePress = () => {
+    if (onToggle) {
+      onToggle();
+    } else {
+      toggleTheme();
+    }
+  };
 
   const animatedStyle = useAnimatedStyle(() => {
     return {
@@ -32,7 +44,7 @@ export function ThemeToggle() {
   });
 
   return (
-    <TouchableOpacity onPress={toggleTheme} activeOpacity={0.8}>
+    <TouchableOpacity onPress={handlePress} activeOpacity={0.8}>
       <Animated.View style={[styles.toggle, animatedStyle]}>
         <Animated.View style={[styles.inner, innerStyle]} />
       </Animated.View>

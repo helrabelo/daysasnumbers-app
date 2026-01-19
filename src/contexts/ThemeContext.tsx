@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 
 type Theme = 'light' | 'dark';
+type ThemePreference = 'light' | 'dark' | 'system';
 
 interface ThemeColors {
   background: string;
@@ -14,36 +15,48 @@ interface ThemeContextType {
   theme: Theme;
   colors: ThemeColors;
   toggleTheme: () => void;
+  setTheme: (theme: Theme) => void;
 }
 
+// Visualize Value inspired: high contrast, stark, minimal
 const themes: Record<Theme, ThemeColors> = {
   light: {
     background: '#FFFFFF',
-    filledSquare: '#1A1A1A',
-    emptySquare: '#E5E5E5',
-    text: '#1A1A1A',
+    filledSquare: '#000000',
+    emptySquare: '#E8E8E8',
+    text: '#000000',
     textSecondary: '#666666',
   },
   dark: {
-    background: '#0A0A0A',
+    background: '#000000',
     filledSquare: '#FFFFFF',
-    emptySquare: '#2A2A2A',
+    emptySquare: '#1A1A1A',
     text: '#FFFFFF',
-    textSecondary: '#888888',
+    textSecondary: '#666666',
   },
 };
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('dark');
+export function ThemeProvider({
+  children,
+  initialTheme = 'dark',
+}: {
+  children: ReactNode;
+  initialTheme?: Theme;
+}) {
+  const [theme, setThemeState] = useState<Theme>(initialTheme);
 
   const toggleTheme = () => {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+    setThemeState((prev) => (prev === 'light' ? 'dark' : 'light'));
+  };
+
+  const setTheme = (newTheme: Theme) => {
+    setThemeState(newTheme);
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, colors: themes[theme], toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, colors: themes[theme], toggleTheme, setTheme }}>
       {children}
     </ThemeContext.Provider>
   );

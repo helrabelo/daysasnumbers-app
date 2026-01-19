@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, memo } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -16,25 +16,23 @@ interface DaySquareProps {
   gap: number;
 }
 
-export function DaySquare({ filled, index, size, gap }: DaySquareProps) {
+export const DaySquare = memo(function DaySquare({ filled, index, size, gap }: DaySquareProps) {
   const { colors } = useTheme();
-  const scale = useSharedValue(filled ? 0 : 1);
-  const opacity = useSharedValue(filled ? 0 : 1);
+  // Start fully visible, subtle scale animation for filled squares
+  const scale = useSharedValue(filled ? 0.85 : 1);
 
   useEffect(() => {
     if (filled) {
-      const delay = index * 2;
+      const delay = index * 1.5; // Slightly faster cascade
       scale.value = withDelay(
         delay,
-        withTiming(1, { duration: 300, easing: Easing.out(Easing.back(1.5)) })
+        withTiming(1, { duration: 250, easing: Easing.out(Easing.back(1.2)) })
       );
-      opacity.value = withDelay(delay, withTiming(1, { duration: 200 }));
     }
   }, [filled, index]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
-    opacity: opacity.value,
     backgroundColor: filled ? colors.filledSquare : colors.emptySquare,
   }));
 
@@ -46,13 +44,13 @@ export function DaySquare({ filled, index, size, gap }: DaySquareProps) {
           width: size,
           height: size,
           margin: gap / 2,
-          borderRadius: size * 0.15,
+          borderRadius: 2, // Sharp corners for VV aesthetic
         },
         animatedStyle,
       ]}
     />
   );
-}
+});
 
 const styles = StyleSheet.create({
   square: {},

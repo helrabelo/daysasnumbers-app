@@ -1,17 +1,24 @@
-import React from 'react';
-import { View, Text, StyleSheet, Pressable, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, Pressable, Alert, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../src/contexts/ThemeContext';
 import { useAuth } from '../src/contexts/AuthContext';
+import { useUserSettings, useSettingsValue } from '../src/contexts/UserSettingsContext';
 import { ThemeToggle } from '../src/components/ThemeToggle';
 
 export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, theme, setTheme } = useTheme();
   const { user, signOut } = useAuth();
+  const { settings, updateSettings } = useUserSettings();
+  const settingsValues = useSettingsValue();
+
+  const [birthYear, setBirthYear] = useState(String(settingsValues.birth_year));
+  const [lifespan, setLifespan] = useState(String(settingsValues.expected_lifespan));
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleSignOut = async () => {
     try {
@@ -19,6 +26,46 @@ export default function SettingsScreen() {
       router.back();
     } catch (error: any) {
       Alert.alert('Error', error.message);
+    }
+  };
+
+  const handleBirthYearChange = async (value: string) => {
+    setBirthYear(value);
+    const year = parseInt(value, 10);
+    if (!isNaN(year) && year >= 1900 && year <= new Date().getFullYear()) {
+      if (user && settings) {
+        try {
+          await updateSettings({ birth_year: year });
+        } catch (error: any) {
+          Alert.alert('Error', 'Failed to save birth year');
+        }
+      }
+    }
+  };
+
+  const handleLifespanChange = async (value: string) => {
+    setLifespan(value);
+    const years = parseInt(value, 10);
+    if (!isNaN(years) && years >= 1 && years <= 150) {
+      if (user && settings) {
+        try {
+          await updateSettings({ expected_lifespan: years });
+        } catch (error: any) {
+          Alert.alert('Error', 'Failed to save lifespan');
+        }
+      }
+    }
+  };
+
+  const handleThemeToggle = async () => {
+    const newTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(newTheme);
+    if (user && settings) {
+      try {
+        await updateSettings({ theme: newTheme });
+      } catch (error: any) {
+        // Theme change still works locally, just failed to persist
+      }
     }
   };
 
@@ -46,7 +93,7 @@ export default function SettingsScreen() {
             <Text style={[styles.rowLabel, { color: colors.text }]}>
               Dark Mode
             </Text>
-            <ThemeToggle />
+            <ThemeToggle onToggle={handleThemeToggle} />
           </View>
         </Animated.View>
 
@@ -61,22 +108,74 @@ export default function SettingsScreen() {
             <Text style={[styles.rowLabel, { color: colors.text }]}>
               Birth Year
             </Text>
-            <Text style={[styles.rowValue, { color: colors.textSecondary }]}>
-              1990
-            </Text>
+            {user ? (
+              <TextInput
+                style={[styles.input, { color: colors.text, borderColor: colors.textSecondary }]}
+                value={birthYear}
+                onChangeText={handleBirthYearChange}
+                keyboardType="number-pad"
+                maxLength={4}
+                selectTextOnFocus
+              />
+            ) : (
+              <Text style={[styles.rowValue, { color: colors.textSecondary }]}>
+                {birthYear}
+              </Text>
+            )}
           </View>
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: colors.text }]}>
               Expected Lifespan
             </Text>
-            <Text style={[styles.rowValue, { color: colors.textSecondary }]}>
-              80 years
-            </Text>
+            {user ? (
+              <View style={styles.lifespanRow}>
+                <TextInput
+                  style={[styles.input, { color: colors.text, borderColor: colors.textSecondary }]}
+                  value={lifespan}
+                  onChangeText={handleLifespanChange}
+                  keyboardType="number-pad"
+                  maxLength={3}
+                  selectTextOnFocus
+                />
+                <Text style={[styles.unitLabel, { color: colors.textSecondary }]}>
+                  years
+                </Text>
+              </View>
+            ) : (
+              <Text style={[styles.rowValue, { color: colors.textSecondary }]}>
+                {lifespan} years
+              </Text>
+            )}
           </View>
+          {!user && (
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>
+              Sign in to customize these values
+            </Text>
+          )}
         </Animated.View>
 
         <Animated.View
           entering={FadeIn.delay(300).duration(400)}
+          style={[styles.section, { backgroundColor: colors.emptySquare }]}
+        >
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            Home Screen Widget
+          </Text>
+          <Pressable
+            style={styles.row}
+            onPress={() => router.push('/widget-config')}
+          >
+            <Text style={[styles.rowLabel, { color: colors.text }]}>
+              Configure Widget
+            </Text>
+            <Text style={[styles.rowValue, { color: colors.textSecondary }]}>
+              →
+            </Text>
+          </Pressable>
+        </Animated.View>
+
+        <Animated.View
+          entering={FadeIn.delay(400).duration(400)}
           style={[styles.section, { backgroundColor: colors.emptySquare }]}
         >
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
@@ -132,8 +231,10 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   title: {
-    fontSize: 28,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
   },
   closeButton: {
     padding: 8,
@@ -149,14 +250,14 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   section: {
-    borderRadius: 16,
+    borderRadius: 4, // Sharp corners for VV aesthetic
     padding: 16,
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '700',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 1,
     marginBottom: 12,
     opacity: 0.6,
   },
@@ -167,10 +268,35 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   rowLabel: {
-    fontSize: 16,
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: 0.5,
   },
   rowValue: {
-    fontSize: 16,
+    fontSize: 14,
     maxWidth: '60%',
+  },
+  input: {
+    fontSize: 14,
+    textAlign: 'right',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 2, // Sharp corners for VV aesthetic
+    borderWidth: 1,
+    minWidth: 70,
+  },
+  lifespanRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  unitLabel: {
+    fontSize: 14,
+  },
+  hint: {
+    fontSize: 12,
+    marginTop: 8,
+    fontStyle: 'italic',
+    letterSpacing: 0.3,
   },
 });

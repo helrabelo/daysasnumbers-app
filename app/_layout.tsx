@@ -4,6 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../src/contexts/ThemeContext';
 import { AuthProvider } from '../src/contexts/AuthContext';
+import { UserSettingsProvider, useSettingsValue } from '../src/contexts/UserSettingsContext';
 import { StyleSheet } from 'react-native';
 
 function RootLayoutNav() {
@@ -47,8 +48,33 @@ function RootLayoutNav() {
             animation: 'slide_from_bottom',
           }}
         />
+        <Stack.Screen
+          name="edit-perspective/[id]"
+          options={{
+            presentation: 'modal',
+            animation: 'slide_from_bottom',
+          }}
+        />
+        <Stack.Screen
+          name="widget-config"
+          options={{
+            presentation: 'modal',
+            animation: 'slide_from_bottom',
+          }}
+        />
       </Stack>
     </>
+  );
+}
+
+function ThemeWrapper({ children }: { children: React.ReactNode }) {
+  const { theme } = useSettingsValue();
+  const resolvedTheme = theme === 'system' ? 'dark' : theme;
+
+  return (
+    <ThemeProvider initialTheme={resolvedTheme}>
+      {children}
+    </ThemeProvider>
   );
 }
 
@@ -57,9 +83,11 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.container}>
       <SafeAreaProvider>
         <AuthProvider>
-          <ThemeProvider>
-            <RootLayoutNav />
-          </ThemeProvider>
+          <UserSettingsProvider>
+            <ThemeWrapper>
+              <RootLayoutNav />
+            </ThemeWrapper>
+          </UserSettingsProvider>
         </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { Text, StyleSheet, Pressable } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../contexts/ThemeContext';
@@ -10,13 +10,13 @@ interface AddCardProps {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export function AddCard({ onPress, index }: AddCardProps) {
+export const AddCard = memo(function AddCard({ onPress, index }: AddCardProps) {
   const { colors } = useTheme();
 
   return (
     <AnimatedPressable
       onPress={onPress}
-      entering={FadeIn.delay(index * 100).duration(400)}
+      entering={FadeIn.delay(Math.min(index, 4) * 50).duration(300)}
       style={[
         styles.card,
         {
@@ -31,13 +31,13 @@ export function AddCard({ onPress, index }: AddCardProps) {
       </Text>
     </AnimatedPressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {
     flex: 1,
     minHeight: 160,
-    borderRadius: 16,
+    borderRadius: 4, // Sharp corners for VV aesthetic
     padding: 16,
     margin: 6,
     justifyContent: 'center',
@@ -50,7 +50,9 @@ const styles = StyleSheet.create({
     fontWeight: '300',
   },
   label: {
-    fontSize: 14,
+    fontSize: 12,
     marginTop: 4,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
   },
 });

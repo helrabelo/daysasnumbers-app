@@ -17,6 +17,7 @@ import { useTheme } from '../src/contexts/ThemeContext';
 import { useAuth } from '../src/contexts/AuthContext';
 import { supabase } from '../src/lib/supabase';
 import { PerspectiveType } from '../src/types/perspective';
+import { ColorPicker } from '../src/components/ColorPicker';
 
 const PERSPECTIVE_TYPES: { value: PerspectiveType; label: string; description: string }[] = [
   { value: 'goal', label: 'Goal', description: 'Track progress toward a target' },
@@ -39,7 +40,14 @@ export default function NewPerspectiveScreen() {
   const [total, setTotal] = useState('');
   const [filled, setFilled] = useState('0');
   const [type, setType] = useState<PerspectiveType>('goal');
+  const [colorFilled, setColorFilled] = useState(DEFAULT_COLORS.filled);
+  const [colorEmpty, setColorEmpty] = useState(DEFAULT_COLORS.empty);
   const [loading, setLoading] = useState(false);
+
+  const handleColorSelect = (filled: string, empty: string) => {
+    setColorFilled(filled);
+    setColorEmpty(empty);
+  };
 
   const handleSubmit = async () => {
     if (!title.trim()) {
@@ -75,8 +83,8 @@ export default function NewPerspectiveScreen() {
         total: totalNum,
         filled: filledNum,
         computation: { type: 'manual', target_value: totalNum, current_value: filledNum },
-        color_filled: DEFAULT_COLORS.filled,
-        color_empty: DEFAULT_COLORS.empty,
+        color_filled: colorFilled,
+        color_empty: colorEmpty,
         sort_order: 0,
       });
 
@@ -236,6 +244,17 @@ export default function NewPerspectiveScreen() {
             </View>
           </View>
 
+          <View style={styles.field}>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              Colors
+            </Text>
+            <ColorPicker
+              selectedFilled={colorFilled}
+              selectedEmpty={colorEmpty}
+              onSelect={handleColorSelect}
+            />
+          </View>
+
           <Pressable
             style={[
               styles.button,
@@ -272,8 +291,10 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   title: {
-    fontSize: 28,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
   },
   closeButton: {
     padding: 8,
@@ -297,30 +318,35 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
   },
   input: {
     height: 52,
-    borderRadius: 12,
+    borderRadius: 4, // Sharp corners for VV aesthetic
     paddingHorizontal: 16,
-    fontSize: 16,
+    fontSize: 14,
   },
   typeSelector: {
     gap: 10,
   },
   typeOption: {
     padding: 16,
-    borderRadius: 12,
+    borderRadius: 4, // Sharp corners for VV aesthetic
     borderWidth: 2,
   },
   typeLabel: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   typeDescription: {
-    fontSize: 13,
-    marginTop: 2,
+    fontSize: 12,
+    marginTop: 4,
+    letterSpacing: 0.3,
   },
   row: {
     flexDirection: 'row',
@@ -331,7 +357,7 @@ const styles = StyleSheet.create({
   },
   button: {
     height: 52,
-    borderRadius: 12,
+    borderRadius: 4, // Sharp corners for VV aesthetic
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 8,
@@ -340,7 +366,9 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   buttonText: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
   },
 });

@@ -1,14 +1,24 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, Text, StyleSheet, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { useSettingsValue } from '../../src/contexts/UserSettingsContext';
 import { getBuiltinPerspectives } from '../../src/data/builtinPerspectives';
 import { SquareGrid } from '../../src/components/SquareGrid';
+import { ExportableGrid } from '../../src/components/ExportableGrid';
+import { ExportModal, ExportOptions } from '../../src/components/ExportModal';
 import { supabase } from '../../src/lib/supabase';
 import { Perspective } from '../../src/types/perspective';
+import {
+  captureGridAsImage,
+  saveToPhotos,
+  shareImage,
+  cleanupTempFile,
+  FORMAT_DIMENSIONS,
+} from '../../src/utils/exportUtils';
 
 export default function PerspectiveScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -16,18 +26,31 @@ export default function PerspectiveScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { user } = useAuth();
+  const userSettings = useSettingsValue();
 
   const [perspective, setPerspective] = useState<Perspective | null>(null);
   const [loading, setLoading] = useState(true);
+  const [filledCount, setFilledCount] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportFormat, setExportFormat] = useState<'wallpaper' | 'square'>('wallpaper');
+  const [isCapturing, setIsCapturing] = useState(false);
+  const [captureShowTitle, setCaptureShowTitle] = useState(true);
+
+  const exportGridRef = useRef<View>(null);
 
   useEffect(() => {
     const loadPerspective = async () => {
       // First check built-ins
-      const builtins = getBuiltinPerspectives();
+      const builtins = getBuiltinPerspectives({
+        birth_year: userSettings.birth_year,
+        expected_lifespan: userSettings.expected_lifespan,
+      });
       const builtin = builtins.find((p) => p.id === id);
 
       if (builtin) {
         setPerspective(builtin);
+        setFilledCount(builtin.filled);
         setLoading(false);
         return;
       }
@@ -59,13 +82,93 @@ export default function PerspectiveScreen() {
             created_at: data.created_at,
             updated_at: data.updated_at,
           });
+          setFilledCount(data.filled);
         }
       }
       setLoading(false);
     };
 
     loadPerspective();
-  }, [id, user]);
+  }, [id, user?.id, userSettings.birth_year, userSettings.expected_lifespan]);
+
+  const updateFilledCount = useCallback(async (newCount: number) => {
+    if (!perspective || perspective.is_builtin || !user) return;
+
+    const clampedCount = Math.max(0, Math.min(newCount, perspective.total));
+    setFilledCount(clampedCount);
+
+    setIsSaving(true);
+    try {
+      await supabase
+        .from('perspectives')
+        .update({
+          filled: clampedCount,
+          subtitle: `${clampedCount} of ${perspective.total}`,
+        })
+        .eq('id', perspective.id)
+        .eq('user_id', user.id);
+    } catch (error) {
+      // Revert on error
+      setFilledCount(perspective.filled);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [perspective, user]);
+
+  const handleIncrement = useCallback(() => {
+    updateFilledCount(filledCount + 1);
+  }, [filledCount, updateFilledCount]);
+
+  const handleDecrement = useCallback(() => {
+    updateFilledCount(filledCount - 1);
+  }, [filledCount, updateFilledCount]);
+
+  const handleExportSave = useCallback(
+    async (options: ExportOptions) => {
+      setExportFormat(options.format);
+      setCaptureShowTitle(options.showTitle);
+      setIsCapturing(true);
+
+      // Wait for state to update and grid to render
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      try {
+        const result = await captureGridAsImage(exportGridRef, options.format);
+        setIsCapturing(false);
+        await saveToPhotos(result.uri);
+        await cleanupTempFile(result.uri);
+        Alert.alert('Success', 'Image saved to Photos');
+      } catch (error: any) {
+        setIsCapturing(false);
+        Alert.alert('Error', error.message || 'Failed to save image');
+        throw error;
+      }
+    },
+    []
+  );
+
+  const handleExportShare = useCallback(
+    async (options: ExportOptions) => {
+      setExportFormat(options.format);
+      setCaptureShowTitle(options.showTitle);
+      setIsCapturing(true);
+
+      // Wait for state to update and grid to render
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      try {
+        const result = await captureGridAsImage(exportGridRef, options.format);
+        setIsCapturing(false);
+        await shareImage(result.uri, perspective?.title);
+        await cleanupTempFile(result.uri);
+      } catch (error: any) {
+        setIsCapturing(false);
+        Alert.alert('Error', error.message || 'Failed to share image');
+        throw error;
+      }
+    },
+    [perspective?.title]
+  );
 
   if (loading) {
     return (
@@ -88,6 +191,10 @@ export default function PerspectiveScreen() {
 
   const gridColorFilled = perspective.is_builtin ? colors.filledSquare : perspective.color_filled;
   const gridColorEmpty = perspective.is_builtin ? colors.emptySquare : perspective.color_empty;
+  const canModify = !perspective.is_builtin && user;
+  const currentSubtitle = canModify
+    ? `${filledCount} of ${perspective.total}`
+    : perspective.subtitle;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -103,18 +210,57 @@ export default function PerspectiveScreen() {
             {perspective.title}
           </Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {perspective.subtitle}
+            {currentSubtitle}
           </Text>
         </View>
-        <View style={styles.placeholder} />
+        <Pressable
+          onPress={() => setShowExportModal(true)}
+          style={styles.exportButton}
+        >
+          <Text style={[styles.exportText, { color: colors.text }]}>Export</Text>
+        </Pressable>
       </Animated.View>
 
       <SquareGrid
         total={perspective.total}
-        filled={perspective.filled}
+        filled={filledCount}
         colorFilled={gridColorFilled}
         colorEmpty={gridColorEmpty}
       />
+
+      {canModify && (
+        <Animated.View
+          entering={FadeInDown.delay(200).duration(400)}
+          style={[styles.controls, { paddingBottom: perspective.description ? 8 : insets.bottom + 20 }]}
+        >
+          <Pressable
+            onPress={handleDecrement}
+            disabled={filledCount <= 0 || isSaving}
+            style={[
+              styles.controlButton,
+              { backgroundColor: colors.emptySquare },
+              (filledCount <= 0 || isSaving) && styles.controlButtonDisabled,
+            ]}
+          >
+            <Text style={[styles.controlButtonText, { color: colors.text }]}>−</Text>
+          </Pressable>
+          <View style={styles.countDisplay}>
+            <Text style={[styles.countText, { color: colors.text }]}>{filledCount}</Text>
+            <Text style={[styles.countLabel, { color: colors.textSecondary }]}>of {perspective.total}</Text>
+          </View>
+          <Pressable
+            onPress={handleIncrement}
+            disabled={filledCount >= perspective.total || isSaving}
+            style={[
+              styles.controlButton,
+              { backgroundColor: colors.filledSquare },
+              (filledCount >= perspective.total || isSaving) && styles.controlButtonDisabled,
+            ]}
+          >
+            <Text style={[styles.controlButtonText, { color: colors.background }]}>+</Text>
+          </Pressable>
+        </Animated.View>
+      )}
 
       {perspective.description && (
         <Animated.View
@@ -126,6 +272,31 @@ export default function PerspectiveScreen() {
           </Text>
         </Animated.View>
       )}
+
+      {/* ExportableGrid for capture - VV aesthetic: stark black/white */}
+      <ExportableGrid
+        ref={exportGridRef}
+        total={perspective.total}
+        filled={filledCount}
+        colorFilled="#FFFFFF"
+        colorEmpty="#333333"
+        backgroundColor="#000000"
+        width={FORMAT_DIMENSIONS[exportFormat].width}
+        height={FORMAT_DIMENSIONS[exportFormat].height}
+        title={perspective.title}
+        subtitle={currentSubtitle}
+        showTitle={captureShowTitle}
+        textColor="#FFFFFF"
+        isVisible={isCapturing}
+      />
+
+      <ExportModal
+        visible={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        onSave={handleExportSave}
+        onShare={handleExportShare}
+        title={perspective.title}
+      />
     </View>
   );
 }
@@ -161,15 +332,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: {
-    fontSize: 20,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
   },
   subtitle: {
-    fontSize: 13,
-    marginTop: 2,
+    fontSize: 11,
+    marginTop: 4,
+    letterSpacing: 1,
+    opacity: 0.6,
   },
-  placeholder: {
-    width: 32,
+  exportButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 2,
+  },
+  exportText: {
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
   },
   footer: {
     paddingHorizontal: 24,
@@ -179,5 +362,43 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: 'center',
     lineHeight: 22,
+  },
+  controls: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    gap: 20,
+  },
+  controlButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 4, // Sharp corners
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  controlButtonDisabled: {
+    opacity: 0.3,
+  },
+  controlButtonText: {
+    fontSize: 24,
+    fontWeight: '300',
+  },
+  countDisplay: {
+    alignItems: 'center',
+    minWidth: 80,
+  },
+  countText: {
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  countLabel: {
+    fontSize: 10,
+    marginTop: 4,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    opacity: 0.6,
   },
 });

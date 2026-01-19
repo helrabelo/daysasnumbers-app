@@ -3,10 +3,10 @@ import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DaySquare } from './DaySquare';
 
-const PADDING = 16;
+const PADDING = 20;
 const HEADER_HEIGHT = 80;
 const FOOTER_HEIGHT = 80;
-const GAP_RATIO = 0.12;
+const GAP_RATIO = 0.08; // Tighter gaps for VV aesthetic
 
 interface SquareGridProps {
   total: number;

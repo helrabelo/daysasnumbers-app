@@ -14,9 +14,16 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.helskyapps.daysasnumbers",
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.com.helskyapps.daysasnumbers"
+        ]
+      }
     },
     "android": {
+      "package": "com.helskyapps.daysasnumbers",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -29,7 +36,14 @@
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow $(PRODUCT_NAME) to save perspective images to your photo library.",
+          "savePhotosPermission": "Allow $(PRODUCT_NAME) to save perspective images to your photo library."
+        }
+      ]
     ]
   }
 }
